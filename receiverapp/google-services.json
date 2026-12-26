@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "374300526608",
+    "project_id": "aura-air-grab",
+    "storage_bucket": "aura-air-grab.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:374300526608:android:4c650dec6732bae13ee295",
+        "android_client_info": {
+          "package_name": "com.aura.airgrab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBn4iv60foXtQlAFLp3T57p-l6NOyd9OwQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:374300526608:android:e28570f010e5c8e13ee295",
+        "android_client_info": {
+          "package_name": "com.aura.airgrab.receiver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBn4iv60foXtQlAFLp3T57p-l6NOyd9OwQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
