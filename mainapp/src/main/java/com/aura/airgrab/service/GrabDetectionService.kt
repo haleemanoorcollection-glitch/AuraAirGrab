@@ -56,6 +56,9 @@ class GrabDetectionService : LifecycleService() {
         val options = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(baseOptions)
             .setNumHands(1)
+            .setMinHandDetectionConfidence(0.7f)
+            .setMinHandPresenceConfidence(0.7f)
+            .setMinTrackingConfidence(0.7f)
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setResultListener(::onHandResult)
             .setErrorListener { }
