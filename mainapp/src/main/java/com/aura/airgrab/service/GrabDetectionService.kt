@@ -95,22 +95,36 @@ class GrabDetectionService : LifecycleService() {
         val event = analyzer.update(landmarks)
         if (event == GestureEvent.GRAB) {
             val text = ScreenContentAccessibilityService.latestScreenText
-            if (text.isBlank()) {
-                mainHandler.post { toast("Grab seen, but no text found on screen") }
-                return
-            }
-            FirestoreRepo.sendGrabSignal(
-                contentType = "text",
-                content = text,
-                senderId = deviceId
-            ).addOnSuccessListener {
-                mainHandler.post {
-                    vibrate()
-                    toast("Grab sent")
+            val usableText = text.takeIf { it.isNotBlank() && !it.startsWith("(connected") }
+
+            if (usableText != null) {
+                sendSignal(contentType = "text", content = usableText)
+            } else {
+                ScreenContentAccessibilityService.requestScreenshot { base64 ->
+                    mainHandler.post {
+                        if (base64 != null) {
+                            sendSignal(contentType = "image_base64", content = base64)
+                        } else {
+                            toast("No text and screenshot wasn't available (needs Android 11+)")
+                        }
+                    }
                 }
-            }.addOnFailureListener { e ->
-                mainHandler.post { toast("Grab failed: ${e.message}") }
             }
+        }
+    }
+
+    private fun sendSignal(contentType: String, content: String) {
+        FirestoreRepo.sendGrabSignal(
+            contentType = contentType,
+            content = content,
+            senderId = deviceId
+        ).addOnSuccessListener {
+            mainHandler.post {
+                vibrate()
+                toast("Grab sent")
+            }
+        }.addOnFailureListener { e ->
+            mainHandler.post { toast("Grab failed: ${e.message}") }
         }
     }
 

@@ -46,13 +46,62 @@ class ReceiverForegroundService : LifecycleService() {
                 lastSeenTimestamp = timestamp
 
                 val content = (data["content"] as? String).orEmpty()
+                val contentType = (data["contentType"] as? String) ?: "text"
                 if (content.isNotBlank()) {
                     confirmSignalReceived()
-                    overlayManager?.showIncomingSignal(content) { receivedContent ->
+                    overlayManager?.showIncomingSignal(contentType, content) { type, receivedContent ->
                         ReceivedContentStore.latest = receivedContent
+                        handleReceivedContent(type, receivedContent)
                     }
                 }
             }
+    }
+
+    private fun handleReceivedContent(contentType: String, content: String) {
+        if (contentType == "image_base64") {
+            saveBase64Image(content)
+        } else {
+            val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Aura air grab", content))
+            android.widget.Toast.makeText(
+                this, "Text received and copied to clipboard", android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun saveBase64Image(base64: String) {
+        try {
+            val bytes = android.util.Base64.decode(base64, android.util.Base64.NO_WRAP)
+            val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: throw IllegalStateException("couldn't decode image")
+
+            val fileName = "aura_${System.currentTimeMillis()}.jpg"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aura")
+                }
+                val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                uri?.let { contentResolver.openOutputStream(it)?.use { out -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out) } }
+            } else {
+                val dir = java.io.File(
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES),
+                    "Aura"
+                )
+                if (!dir.exists()) dir.mkdirs()
+                val file = java.io.File(dir, fileName)
+                java.io.FileOutputStream(file).use { out -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out) }
+                android.media.MediaScannerConnection.scanFile(this, arrayOf(file.absolutePath), arrayOf("image/jpeg"), null)
+            }
+            android.widget.Toast.makeText(
+                this, "Image received, saved to Pictures/Aura", android.widget.Toast.LENGTH_LONG
+            ).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(
+                this, "Image received but couldn't be saved: ${e.message}", android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /** Fires the instant a signal arrives from Firestore, regardless of whether

@@ -1,6 +1,8 @@
 package com.aura.airgrab.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -22,11 +24,84 @@ class ScreenContentAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var latestScreenText: String = ""
             private set
+
+        @Volatile private var instance: ScreenContentAccessibilityService? = null
+
+        /** Asks the live accessibility service to grab a screenshot and hand
+         * back a compressed, base64-encoded JPEG. Only works on Android 11+
+         * (the official takeScreenshot API); calls back with null otherwise
+         * or if no service is currently connected. */
+        fun requestScreenshot(callback: (String?) -> Unit) {
+            val svc = instance
+            if (svc == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+                callback(null)
+                return
+            }
+            svc.takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                svc.mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(result: ScreenshotResult) {
+                        try {
+                            val hardwareBitmap = android.graphics.Bitmap.wrapHardwareBuffer(
+                                result.hardwareBuffer, result.colorSpace
+                            )
+                            result.hardwareBuffer.close()
+                            if (hardwareBitmap == null) {
+                                callback(null)
+                                return
+                            }
+                            val software = hardwareBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            val scale = 480f / software.width
+                            val resized = if (scale < 1f) {
+                                android.graphics.Bitmap.createScaledBitmap(
+                                    software, 480, (software.height * scale).toInt(), true
+                                )
+                            } else software
+
+                            val out = java.io.ByteArrayOutputStream()
+                            resized.compress(android.graphics.Bitmap.CompressFormat.JPEG, 55, out)
+                            val base64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                            callback(base64)
+                        } catch (e: Exception) {
+                            callback(null)
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        callback(null)
+                    }
+                }
+            )
+        }
     }
 
     private var lastFullScanAt = 0L
     private val fullScanCooldownMs = 1000L
     private val maxNodesPerScan = 400
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        serviceInfo = serviceInfo?.apply {
+            eventTypes = AccessibilityEvent.TYPES_ALL_MASK
+            flags = flags or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+            notificationTimeout = 50
+        }
+        latestScreenText = "(connected, waiting for a screen...)"
+        instance = this
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (instance === this) instance = null
+    }
+
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        if (instance === this) instance = null
+        return super.onUnbind(intent)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return

@@ -48,12 +48,12 @@ class OverlayManager(
     private var countDownTimer: CountDownTimer? = null
     private var active = false
 
-    fun showIncomingSignal(content: String, onMatched: (String) -> Unit) {
+    fun showIncomingSignal(contentType: String, content: String, onMatched: (String, String) -> Unit) {
         if (active) return
         active = true
         analyzer.reset()
         addDotView()
-        startCameraWindow(content, onMatched)
+        startCameraWindow(contentType, content, onMatched)
 
         countDownTimer = object : CountDownTimer(WINDOW_MS, WINDOW_MS) {
             override fun onTick(millisUntilFinished: Long) {}
@@ -93,7 +93,7 @@ class OverlayManager(
         dotView = container
     }
 
-    private fun startCameraWindow(content: String, onMatched: (String) -> Unit) {
+    private fun startCameraWindow(contentType: String, content: String, onMatched: (String, String) -> Unit) {
         val baseOptions = BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build()
         val options = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(baseOptions)
@@ -103,7 +103,7 @@ class OverlayManager(
                 val landmarks = result.landmarks().firstOrNull()
                 if (analyzer.update(landmarks) == GestureEvent.DROP) {
                     mainHandler.post {
-                        onMatched(content)
+                        onMatched(contentType, content)
                         teardown()
                     }
                 }
