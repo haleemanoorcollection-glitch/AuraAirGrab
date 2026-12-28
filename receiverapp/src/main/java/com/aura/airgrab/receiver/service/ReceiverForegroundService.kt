@@ -31,8 +31,15 @@ class ReceiverForegroundService : LifecycleService() {
 
     private fun listenForSignals() {
         val db = FirebaseFirestore.getInstance()
+        android.widget.Toast.makeText(this, "Aura receiver is now listening", android.widget.Toast.LENGTH_SHORT).show()
         registration = db.collection("signals").document("latest")
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    android.widget.Toast.makeText(
+                        this, "Firestore error: ${error.message}", android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@addSnapshotListener
+                }
                 val data = snapshot?.data ?: return@addSnapshotListener
                 val timestamp = (data["timestamp"] as? Long) ?: return@addSnapshotListener
                 if (timestamp <= lastSeenTimestamp) return@addSnapshotListener
@@ -40,11 +47,23 @@ class ReceiverForegroundService : LifecycleService() {
 
                 val content = (data["content"] as? String).orEmpty()
                 if (content.isNotBlank()) {
+                    confirmSignalReceived()
                     overlayManager?.showIncomingSignal(content) { receivedContent ->
                         ReceivedContentStore.latest = receivedContent
                     }
                 }
             }
+    }
+
+    /** Fires the instant a signal arrives from Firestore, regardless of whether
+     * the drop gesture is ever matched. This is the quickest way to tell
+     * whether the problem is "signal never arrived" vs "gesture never matched". */
+    private fun confirmSignalReceived() {
+        android.widget.Toast.makeText(this, "Signal received, show drop gesture", android.widget.Toast.LENGTH_LONG).show()
+        val vibrator = getSystemService(android.os.Vibrator::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator?.vibrate(android.os.VibrationEffect.createOneShot(200, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        }
     }
 
     private fun buildNotification(): android.app.Notification {

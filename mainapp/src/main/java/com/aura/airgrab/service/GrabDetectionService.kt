@@ -95,13 +95,35 @@ class GrabDetectionService : LifecycleService() {
         val event = analyzer.update(landmarks)
         if (event == GestureEvent.GRAB) {
             val text = ScreenContentAccessibilityService.latestScreenText
-            if (text.isNotBlank()) {
-                FirestoreRepo.sendGrabSignal(
-                    contentType = "text",
-                    content = text,
-                    senderId = deviceId
-                )
+            if (text.isBlank()) {
+                mainHandler.post { toast("Grab seen, but no text found on screen") }
+                return
             }
+            FirestoreRepo.sendGrabSignal(
+                contentType = "text",
+                content = text,
+                senderId = deviceId
+            ).addOnSuccessListener {
+                mainHandler.post {
+                    vibrate()
+                    toast("Grab sent")
+                }
+            }.addOnFailureListener { e ->
+                mainHandler.post { toast("Grab failed: ${e.message}") }
+            }
+        }
+    }
+
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun toast(msg: String) {
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun vibrate() {
+        val vibrator = getSystemService(android.os.Vibrator::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator?.vibrate(android.os.VibrationEffect.createOneShot(120, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
 

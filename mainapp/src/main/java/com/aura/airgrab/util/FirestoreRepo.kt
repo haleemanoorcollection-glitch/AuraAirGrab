@@ -23,13 +23,13 @@ object FirestoreRepo {
         db.collection("receivers").document(deviceId).set(data, SetOptions.merge())
     }
 
-    fun sendGrabSignal(contentType: String, content: String, senderId: String) {
+    fun sendGrabSignal(contentType: String, content: String, senderId: String): com.google.android.gms.tasks.Task<Void> {
         val data = mapOf(
             "contentType" to contentType, // "text" or "image_base64"
             "content" to content,
             "senderId" to senderId,
             "timestamp" to System.currentTimeMillis()
         )
-        db.collection("signals").document("latest").set(data)
+        return db.collection("signals").document("latest").set(data)
     }
 }

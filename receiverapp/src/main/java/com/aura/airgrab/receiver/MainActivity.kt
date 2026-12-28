@@ -28,14 +28,23 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { }
 
+    private val prefs by lazy { getSharedPreferences("aura_receiver", MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestRuntimePermissions()
 
+        val savedName = prefs.getString("device_name", "") ?: ""
+        if (savedName.isNotBlank()) {
+            // Already registered on a previous launch: just make sure the
+            // listener service is running and skip straight past the form.
+            startReceiverService()
+        }
+
         setContent {
             AuraReceiverTheme {
-                var name by remember { mutableStateOf("") }
-                var registered by remember { mutableStateOf(false) }
+                var name by remember { mutableStateOf(savedName) }
+                var registered by remember { mutableStateOf(savedName.isNotBlank()) }
 
                 Surface(color = AuraBackground, modifier = Modifier.fillMaxSize()) {
                     Column(
@@ -63,6 +72,7 @@ class MainActivity : ComponentActivity() {
                                 onClick = {
                                     if (name.isNotBlank()) {
                                         registerDevice(name.trim())
+                                        prefs.edit().putString("device_name", name.trim()).apply()
                                         registered = true
                                         startReceiverService()
                                     }
@@ -99,12 +109,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestOverlayPermission() {
-        if (!Settings.canDrawOverlays(this)) {
+        if (Settings.canDrawOverlays(this)) {
+            android.widget.Toast.makeText(this, "Already allowed", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
             )
             startActivity(intent)
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(
+                this,
+                "Couldn't open that screen. Go to Settings > Apps > Aura Receiver > Advanced > Display over other apps, and turn it on there.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
         }
     }
 
